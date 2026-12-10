@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Routing &amp; Network Simulation – SafeSphere DMCS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-container"></div>
+
+    <div class="main-area">
+      <div id="topbar-container"></div>
+
+      <main class="content-container">
+        <div id="pageAlert"></div>
+
+        <div id="viewerReadOnlyNotice" class="alert alert-info d-none py-2 px-3 mb-3">
+          <i class="bi bi-eye me-2"></i>
+          <strong>User access:</strong> You can view saved network results. Route planning, link controls, and simulations are available to Operators and Administrators.
+        </div>
+
+        <div class="row g-4 mb-4">
+          <!-- Topology Visualization -->
+          <div class="col-lg-7">
+            <div class="panel-card h-100">
+              <div class="panel-header">
+                <div>
+                  <h2 class="h6 fw-bold text-navy mb-0">Simulated Emergency Network Topology</h2>
+                  <small class="text-muted">Green = Active Link, Red Dashed = Failed Link, Cyan = Selected Route</small>
+                </div>
+                <button class="btn btn-outline-success btn-sm" id="restoreAllLinksBtn" data-requires-operator>
+                  <i class="bi bi-arrow-counterclockwise me-1"></i>Restore All Links
+                </button>
+              </div>
+              <div class="panel-body">
+                <div class="topology-box mb-3">
+                  <svg id="topologySvg" class="topology-svg" viewBox="0 0 640 360" role="img" aria-label="Emergency Network Topology Diagram"></svg>
+                </div>
+
+                <h3 class="h6 fw-bold text-navy mb-2">Network Links (Fail / Restore Simulation)</h3>
+                <div class="table-responsive">
+                  <table class="table table-sm align-middle mb-0 small">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Link</th>
+                        <th>Cost</th>
+                        <th>Latency</th>
+                        <th>Bandwidth</th>
+                        <th>Status</th>
+                        <th class="text-end">Control</th>
+                      </tr>
+                    </thead>
+                    <tbody id="linksTableBody">
+                      <tr><td colspan="6" class="text-center text-muted py-2">Loading links...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Routing & Traffic Controls -->
+          <div class="col-lg-5">
+            <div class="panel-card mb-4">
+              <div class="panel-header">
+                <h2 class="h6 fw-bold text-navy mb-0">Routing Algorithms</h2>
+              </div>
+              <div class="panel-body">
+                <div class="row g-2 mb-3">
+                  <div class="col-6">
+                    <label for="sourceNodeSelect" class="form-label small fw-semibold">Source Node</label>
+                    <select class="form-select form-select-sm" id="sourceNodeSelect" data-requires-operator></select>
+                  </div>
+                  <div class="col-6">
+                    <label for="destNodeSelect" class="form-label small fw-semibold">Destination Node</label>
+                    <select class="form-select form-select-sm" id="destNodeSelect" data-requires-operator></select>
+                  </div>
+                </div>
+                <div class="d-grid gap-2 d-sm-flex mb-3">
+                  <button class="btn btn-cyan btn-sm flex-fill" id="runDijkstraBtn" data-requires-operator>
+                    <i class="bi bi-signpost-split me-1"></i>Run Dijkstra Shortest Path
+                  </button>
+                  <button class="btn btn-navy btn-sm flex-fill" id="runDvrBtn" data-requires-operator>
+                    <i class="bi bi-table me-1"></i>Run Distance Vector
+                  </button>
+                </div>
+
+                <div class="p-3 rounded bg-light border" id="selectedRouteBox">
+                  <div class="small fw-bold text-navy mb-1">Selected Route &amp; Alternative Recovery</div>
+                  <div class="small text-muted" id="routeSummaryText">Run Dijkstra's algorithm or fail a link to see shortest and alternative routes.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Traffic Load Simulation -->
+            <div class="panel-card">
+              <div class="panel-header">
+                <h2 class="h6 fw-bold text-navy mb-0">Traffic Load Simulation</h2>
+              </div>
+              <div class="panel-body">
+                <div class="mb-3">
+                  <label for="trafficLevelSelect" class="form-label small fw-semibold">Traffic Intensity</label>
+                  <select class="form-select form-select-sm" id="trafficLevelSelect" data-requires-operator>
+                    <option value="LOW">Low Traffic (Routine Monitoring)</option>
+                    <option value="MEDIUM">Medium Traffic (Regional Incident)</option>
+                    <option value="HIGH">High Traffic (Major Disaster Surge)</option>
+                  </select>
+                </div>
+                <button class="btn btn-cyan btn-sm w-100 mb-3" id="runTrafficSimBtn" data-requires-operator>
+                  <i class="bi bi-play-circle me-1"></i>Run Traffic Simulation
+                </button>
+
+                <div class="p-3 rounded bg-light border small" id="trafficSimResultBox">
+                  <div class="fw-bold text-navy mb-1">Latest Traffic Simulation Result</div>
+                  <div class="text-muted" id="trafficSimSummary">Loading latest simulation...</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Distance Vector Routing Table -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2 class="h6 fw-bold text-navy mb-0">Routing Table Display</h2>
+              <small class="text-muted" id="routingTableSubtitle">Distance Vector &amp; Shortest Path Entries</small>
+            </div>
+          </div>
+          <div class="panel-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                  <tr>
+                    <th>Destination</th>
+                    <th>Next Hop</th>
+                    <th>Total Cost</th>
+                    <th>Selected Path</th>
+                    <th>Reachability</th>
+                  </tr>
+                </thead>
+                <tbody id="routingTableBody">
+                  <tr><td colspan="5" class="text-center text-muted py-3">Run Distance Vector Routing to inspect the routing table.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/dashboard-routing.js"></script>
+</body>
+</html>

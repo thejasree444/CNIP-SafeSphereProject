@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Error Recovery &amp; Congestion Control – SafeSphere DMCS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-container"></div>
+
+    <div class="main-area">
+      <div id="topbar-container"></div>
+
+      <main class="content-container">
+        <div id="pageAlert"></div>
+
+        <div id="viewerReadOnlyNotice" class="alert alert-info d-none py-2 px-3 mb-3">
+          <i class="bi bi-eye me-2"></i>
+          <strong>User access:</strong> You can view saved CRC, Go-Back-N, and Leaky Bucket results. Operators and Administrators can run new tests.
+        </div>
+
+        <div class="row g-4">
+          <!-- Module 1: CRC -->
+          <div class="col-lg-6">
+            <div class="panel-card h-100">
+              <div class="panel-header">
+                <div>
+                  <h2 class="h6 fw-bold text-navy mb-0">1. CRC (Cyclic Redundancy Check)</h2>
+                  <small class="text-muted">Modulo-2 polynomial division for frame error detection</small>
+                </div>
+                <span class="badge bg-info bg-opacity-10 text-info">Error Detection</span>
+              </div>
+              <div class="panel-body">
+                <form id="crcForm">
+                  <div class="row g-2 mb-2">
+                    <div class="col-md-7">
+                      <label for="crcDataBits" class="form-label small fw-semibold">Binary Data Bits</label>
+                      <input type="text" class="form-control form-control-sm font-monospace" id="crcDataBits" value="1101011011" pattern="[01]{2,64}" required data-requires-operator>
+                    </div>
+                    <div class="col-md-5">
+                      <label for="crcGeneratorBits" class="form-label small fw-semibold">Generator Polynomial</label>
+                      <input type="text" class="form-control form-control-sm font-monospace" id="crcGeneratorBits" value="10011" pattern="1[01]{1,16}" required data-requires-operator>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="crcReceivedBits" class="form-label small fw-semibold">Received Frame (Optional – leave blank to test clean frame)</label>
+                    <div class="input-group input-group-sm">
+                      <input type="text" class="form-control font-monospace" id="crcReceivedBits" placeholder="Auto-filled after calculation or enter corrupted bits" pattern="[01]*" data-requires-operator>
+                      <button class="btn btn-outline-warning" type="button" id="corruptBitBtn" title="Flip one bit to simulate channel noise" data-requires-operator>
+                        Corrupt 1 Bit
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-cyan btn-sm w-100 mb-3" data-requires-operator>
+                    <i class="bi bi-cpu me-1"></i>Calculate CRC &amp; Verify Frame
+                  </button>
+                </form>
+
+                <div class="p-3 rounded bg-light border small mb-2" id="crcSummaryBox">
+                  <div class="text-muted">Run CRC to calculate remainder and verify integrity.</div>
+                </div>
+                <div class="algo-log" id="crcLog">Waiting for CRC calculation...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Module 2: Go-Back-N ARQ -->
+          <div class="col-lg-6">
+            <div class="panel-card h-100">
+              <div class="panel-header">
+                <div>
+                  <h2 class="h6 fw-bold text-navy mb-0">2. Go-Back-N ARQ Protocol</h2>
+                  <small class="text-muted">Sliding window acknowledgements and frame retransmission</small>
+                </div>
+                <span class="badge bg-warning bg-opacity-10 text-warning">Error Recovery</span>
+              </div>
+              <div class="panel-body">
+                <form id="gbnForm">
+                  <div class="row g-2 mb-3">
+                    <div class="col-4">
+                      <label for="gbnTotalFrames" class="form-label small fw-semibold">Total Frames</label>
+                      <input type="number" class="form-control form-control-sm" id="gbnTotalFrames" value="8" min="1" max="30" required data-requires-operator>
+                    </div>
+                    <div class="col-4">
+                      <label for="gbnWindowSize" class="form-label small fw-semibold">Window Size (N)</label>
+                      <input type="number" class="form-control form-control-sm" id="gbnWindowSize" value="4" min="1" max="10" required data-requires-operator>
+                    </div>
+                    <div class="col-4">
+                      <label for="gbnLostFrame" class="form-label small fw-semibold">Lost Frame # (0 = none)</label>
+                      <input type="number" class="form-control form-control-sm" id="gbnLostFrame" value="4" min="0" max="30" required data-requires-operator>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-cyan btn-sm w-100 mb-3" data-requires-operator>
+                    <i class="bi bi-arrow-repeat me-1"></i>Simulate Go-Back-N Transmission
+                  </button>
+                </form>
+
+                <div class="p-3 rounded bg-light border small mb-2" id="gbnSummaryBox">
+                  <div class="text-muted">Run Go-Back-N to inspect ACKs and retransmissions.</div>
+                </div>
+                <div class="algo-log" id="gbnLog">Waiting for Go-Back-N simulation...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Module 3: Leaky Bucket -->
+          <div class="col-12">
+            <div class="panel-card">
+              <div class="panel-header">
+                <div>
+                  <h2 class="h6 fw-bold text-navy mb-0">3. Leaky Bucket Congestion Control</h2>
+                  <small class="text-muted">Traffic shaping with fixed-rate transmission and overflow packet dropping</small>
+                </div>
+                <span class="badge bg-success bg-opacity-10 text-success">Congestion Control</span>
+              </div>
+              <div class="panel-body">
+                <form id="leakyForm" class="row g-3 align-items-end mb-3">
+                  <div class="col-md-3">
+                    <label for="lbCapacity" class="form-label small fw-semibold">Bucket Capacity (packets)</label>
+                    <input type="number" class="form-control form-control-sm" id="lbCapacity" value="10" min="1" max="500" required data-requires-operator>
+                  </div>
+                  <div class="col-md-3">
+                    <label for="lbOutgoingRate" class="form-label small fw-semibold">Outgoing Rate (pkts/tick)</label>
+                    <input type="number" class="form-control form-control-sm" id="lbOutgoingRate" value="4" min="1" max="200" required data-requires-operator>
+                  </div>
+                  <div class="col-md-4">
+                    <label for="lbIncomingRates" class="form-label small fw-semibold">Incoming Packet Rates (comma-separated per tick)</label>
+                    <input type="text" class="form-control form-control-sm font-monospace" id="lbIncomingRates" value="5, 9, 7, 3, 12, 2" required data-requires-operator>
+                  </div>
+                  <div class="col-md-2">
+                    <button type="submit" class="btn btn-cyan btn-sm w-100" data-requires-operator>
+                      <i class="bi bi-funnel me-1"></i>Run Bucket
+                    </button>
+                  </div>
+                </form>
+
+                <div class="p-3 rounded bg-light border small mb-3" id="lbSummaryBox">
+                  <div class="text-muted">Run Leaky Bucket to view transmitted and dropped packets.</div>
+                </div>
+
+                <div class="table-responsive">
+                  <table class="table table-sm table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Time Slot</th>
+                        <th>Incoming</th>
+                        <th>Bucket Before Leak</th>
+                        <th>Dropped (Overflow)</th>
+                        <th>Transmitted (Leaked)</th>
+                        <th>Remaining in Bucket</th>
+                      </tr>
+                    </thead>
+                    <tbody id="lbTableBody">
+                      <tr><td colspan="6" class="text-center text-muted py-3">No Leaky Bucket simulation run yet.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/dashboard-error-congestion.js"></script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Performance Analysis – SafeSphere DMCS</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-container"></div>
+
+    <div class="main-area">
+      <div id="topbar-container"></div>
+
+      <main class="content-container">
+        <div id="pageAlert"></div>
+
+        <div id="viewerReadOnlyNotice" class="alert alert-info d-none py-2 px-3 mb-3">
+          <i class="bi bi-eye me-2"></i>
+          <strong>User access:</strong> View saved performance reports and charts. Operators and Administrators can run new benchmarks.
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h2 class="h6 fw-bold text-navy mb-0">Simulated Network Performance (Actual Simulation Data)</h2>
+            <small class="text-muted">Metrics derived from Java discrete-flow simulations stored in H2 database</small>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-cyan btn-sm" id="runBenchmarkBtn" data-requires-operator>
+              <i class="bi bi-speedometer me-1"></i>Re-Run Low / Med / High Benchmark
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" id="refreshPerfBtn" type="button">
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Summary Cards (Latest Overall / Selected Traffic) -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-xl-2">
+            <div class="stat-card">
+              <div class="stat-label">Packet Loss</div>
+              <div class="stat-value text-danger" id="kpiPacketLoss">-</div>
+              <small class="text-muted">Latest run avg</small>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-2">
+            <div class="stat-card">
+              <div class="stat-label">Throughput</div>
+              <div class="stat-value text-navy" id="kpiThroughput">-</div>
+              <small class="text-muted">Effective Mbps</small>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-2">
+            <div class="stat-card">
+              <div class="stat-label">End-to-End Delay</div>
+              <div class="stat-value text-warning" id="kpiDelay">-</div>
+              <small class="text-muted">Queue + propagation</small>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-2">
+            <div class="stat-card">
+              <div class="stat-label">Packet Delivery Ratio</div>
+              <div class="stat-value text-success" id="kpiPdr">-</div>
+              <small class="text-muted">Delivered / Sent</small>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-2">
+            <div class="stat-card">
+              <div class="stat-label">Total Packets Sent</div>
+              <div class="stat-value" id="kpiPacketsSent">-</div>
+              <small class="text-muted">Across Low/Med/High</small>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-2">
+            <div class="stat-card">
+              <div class="stat-label">Total Packets Received</div>
+              <div class="stat-value text-success" id="kpiPacketsRecv">-</div>
+              <small class="text-muted">Successfully delivered</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart.js Charts Comparing Low, Medium, High Traffic -->
+        <div class="row g-4 mb-4">
+          <div class="col-lg-6">
+            <div class="panel-card h-100">
+              <div class="panel-header">
+                <h2 class="h6 fw-bold text-navy mb-0">Throughput (Mbps) &amp; End-to-End Delay (ms) by Traffic Load</h2>
+              </div>
+              <div class="panel-body">
+                <canvas id="throughputDelayChart" height="220"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="panel-card h-100">
+              <div class="panel-header">
+                <h2 class="h6 fw-bold text-navy mb-0">Packet Delivery Ratio (%) &amp; Packet Loss (%) by Traffic Load</h2>
+              </div>
+              <div class="panel-body">
+                <canvas id="pdrLossChart" height="220"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Traffic Comparison Table -->
+        <div class="panel-card mb-4">
+          <div class="panel-header">
+            <h2 class="h6 fw-bold text-navy mb-0">Latest Traffic Tier Comparison (Low vs. Medium vs. High)</h2>
+          </div>
+          <div class="panel-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                  <tr>
+                    <th>Traffic Level</th>
+                    <th>Route Used</th>
+                    <th>Packets Sent</th>
+                    <th>Packets Received</th>
+                    <th>Packet Loss (%)</th>
+                    <th>Packet Delivery Ratio (%)</th>
+                    <th>Throughput (Mbps)</th>
+                    <th>End-to-End Delay (ms)</th>
+                  </tr>
+                </thead>
+                <tbody id="trafficComparisonBody">
+                  <tr><td colspan="8" class="text-center text-muted py-3">Loading traffic metrics...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulation History Log -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="h6 fw-bold text-navy mb-0">Database Simulation History</h2>
+            <span class="badge bg-light text-dark border">Persisted in H2</span>
+          </div>
+          <div class="panel-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Module / Type</th>
+                    <th>Executed By</th>
+                    <th>Input Summary</th>
+                    <th>Result Summary</th>
+                  </tr>
+                </thead>
+                <tbody id="simHistoryBody">
+                  <tr><td colspan="5" class="text-center text-muted py-3">Loading simulation history...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/dashboard-performance.js"></script>
+</body>
+</html>
